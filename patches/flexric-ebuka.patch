@@ -1,0 +1,26 @@
+diff --git a/examples/xApp/c/monitor/xapp_oran_moni.c b/examples/xApp/c/monitor/xapp_oran_moni.c
+index 16126ac5..94f48792 100644
+--- a/examples/xApp/c/monitor/xapp_oran_moni.c
++++ b/examples/xApp/c/monitor/xapp_oran_moni.c
+@@ -488,7 +488,7 @@ int main(int argc, char *argv[])
+     sleep(1);
+   }
+ 
+-  sleep(10);
++  sleep(300);  // run 5 min for data collection
+ 
+   for(int i = 0; i < n_kpm_handle; ++i) {
+     rm_report_sm_xapp_api(kpm_handle[i].u.handle);
+diff --git a/src/lib/e2ap/v2_03/e2ap_types/common/e2ap_global_node_id.c b/src/lib/e2ap/v2_03/e2ap_types/common/e2ap_global_node_id.c
+index 6c2f2053..308eec41 100644
+--- a/src/lib/e2ap/v2_03/e2ap_types/common/e2ap_global_node_id.c
++++ b/src/lib/e2ap/v2_03/e2ap_types/common/e2ap_global_node_id.c
+@@ -46,7 +46,7 @@ bool eq_global_e2_node_id(const global_e2_node_id_t* m0, const global_e2_node_id
+   // This is an abuse but the standard does not define how to
+   // differentiate between ngran_gNB_CU and ngran_gNB
+   if (E2AP_NODE_IS_CU(m0->type) || E2AP_NODE_IS_CUUP(m0->type) || E2AP_NODE_IS_DU(m0->type)) {
+-    assert(m0->cu_du_id != NULL && m1->cu_du_id != NULL );
++    if(m0->cu_du_id != NULL && m1->cu_du_id != NULL)  // patched: Python bridge can drop cu_du_id
+     if(*m0->cu_du_id != *m1->cu_du_id)
+       return false;
+   }
