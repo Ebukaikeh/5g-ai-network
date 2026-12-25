@@ -60,3 +60,11 @@ pcap:
   mac_filename: /tmp/gnb_mac.pcap   # Path where the MAC PCAP is stored.
   ngap_enable: false                # Set to true to enable NGAP PCAPs.
   ngap_filename: /tmp/gnb_ngap.pcap # Path where the NGAP PCAP is stored.
+
+e2:
+  enable_du_e2: true        # gNB runs an E2 agent
+  e2sm_kpm_enabled: true    # offer measurements (KPM)
+  e2sm_rc_enabled: true     # offer control (RC), for Phase 3
+  addr: 127.0.0.1           # where the RIC is
+  bind_addr: 127.0.0.1      # gNB's own address for E2
+  port: 36421               # RIC's E2 port
