@@ -8,22 +8,29 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-# Same order as the actions in configs/xapp_kpm_mon.conf
-measurement_names = ["DRB.UEThpDl", "DRB.UEThpUl"]
+# Same order as the actions in configs/xapp_kpm_mon.conf -> (KPM name, column name)
+measurements = [
+    ("DRB.UEThpDl",  "dl_thp_kbps"),
+    ("DRB.UEThpUl",  "ul_thp_kbps"),
+    ("RRU.PrbTotDl", "dl_prb_pct"),
+    ("RRU.PrbTotUl", "ul_prb_pct"),
+]
+column_names = [column for _, column in measurements]
 
 INFLUX_URL = "http://localhost:8086/api/v2/write?org=lab&bucket=kpm&precision=ms"
 INFLUX_TOKEN = "lab-token-change-me"
 
-def send_to_influx(dl_kbps, ul_kbps, unix_time):
-    # InfluxDB "line protocol": measurement field=value,field=value timestamp
-    line = f"kpm dl_thp_kbps={dl_kbps},ul_thp_kbps={ul_kbps} {int(unix_time * 1000)}"
+def send_to_influx(report_values, unix_time):
+    # Line protocol: kpm dl_thp_kbps=28843,ul_thp_kbps=410,... 1735214000000
+    fields = ",".join(f"{name}={value}" for name, value in zip(column_names, report_values))
+    line = f"kpm {fields} {int(unix_time * 1000)}"
     request = urllib.request.Request(
         INFLUX_URL, data=line.encode(), method="POST",
         headers={"Authorization": f"Token {INFLUX_TOKEN}",
                  "Content-Type": "text/plain; charset=utf-8"})
     try:
         urllib.request.urlopen(request, timeout=2)
-    except Exception as error:          # keep saving CSV even if InfluxDB is down
+    except Exception as error:
         print(f"InfluxDB write failed: {error}")
 
 data_folder = Path.home() / "5g-ai-network" / "data"
@@ -33,24 +40,24 @@ csv_path = data_folder / f"kpm_{datetime.now():%Y%m%d_%H%M%S}.csv"
 try:
     with open(csv_path, "w", newline="") as csv_file:
         csv_writer = csv.writer(csv_file)
-        csv_writer.writerow(["unix_time", "time", "dl_thp_kbps", "ul_thp_kbps"])
+        csv_writer.writerow(["unix_time", "time"] + column_names)
         print(f"Saving KPM reports to {csv_path} and InfluxDB")
 
         report_values = []
         for line in sys.stdin:
-            if line.startswith("KPM-v3 ind_msg"):      # a new report starts
+            if line.startswith("KPM-v3 ind_msg"):
                 report_values = []
-            elif line.startswith("meas record"):       # one value in the report
+            elif line.startswith("meas record"):
                 report_values.append(float(line.split("value")[1]))
-                if len(report_values) == len(measurement_names):
+                if len(report_values) == len(measurements):
                     now = time.time()
-                    dl_kbps, ul_kbps = report_values
                     csv_writer.writerow([f"{now:.3f}",
-                                         datetime.fromtimestamp(now).strftime("%H:%M:%S"),
-                                         dl_kbps, ul_kbps])
+                                         datetime.fromtimestamp(now).strftime("%H:%M:%S")]
+                                        + report_values)
                     csv_file.flush()
-                    send_to_influx(dl_kbps, ul_kbps, now)
-                    print(f"{datetime.now():%H:%M:%S}  DL {dl_kbps/1000:6.2f} Mbit/s   "
-                          f"UL {ul_kbps/1000:6.2f} Mbit/s")
+                    send_to_influx(report_values, now)
+                    dl_kbps, ul_kbps, dl_prb, ul_prb = report_values
+                    print(f"{datetime.now():%H:%M:%S}  DL {dl_kbps/1000:6.2f} Mbit/s  "
+                          f"UL {ul_kbps/1000:5.2f} Mbit/s  PRB DL {dl_prb:5.1f}%  UL {ul_prb:5.1f}%")
 except KeyboardInterrupt:
     print(f"\nStopped. Data saved in {csv_path}")
