@@ -15,6 +15,7 @@ tmux new-session -d -s $SESSION -n core "cd ~/ocudu/docker && docker compose up 
 sleep 20                                   # give the core time to start
 echo "Host network (route + NAT)..."
 ~/5g-ai-network/scripts/network-up.sh
+echo "Host network (route + NAT)..."
 
 echo "3/5 RIC..."
 tmux new-window -t $SESSION -n ric "cd ~/flexric/build/examples/ric && ./nearRT-RIC; bash"
