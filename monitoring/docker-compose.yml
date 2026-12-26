@@ -1,0 +1,26 @@
+services:
+  influxdb:
+    image: influxdb:2.7
+    container_name: lab_influxdb
+    ports: ["8086:8086"]
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup        # create user/org/bucket on first start
+      DOCKER_INFLUXDB_INIT_USERNAME: lab
+      DOCKER_INFLUXDB_INIT_PASSWORD: lab-password-change-me
+      DOCKER_INFLUXDB_INIT_ORG: lab
+      DOCKER_INFLUXDB_INIT_BUCKET: kpm         # a "bucket" = a named store for data
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: lab-token-change-me
+    volumes: ["influx-data:/var/lib/influxdb2"]
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: lab_grafana
+    ports: ["3000:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - grafana-data:/var/lib/grafana
+    depends_on: [influxdb]
+
+volumes:
+  influx-data:
+  grafana-data:

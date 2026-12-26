@@ -1,5 +1,5 @@
 diff --git a/examples/xApp/c/monitor/xapp_oran_moni.c b/examples/xApp/c/monitor/xapp_oran_moni.c
-index 16126ac5..94f48792 100644
+index 16126ac5..94c74600 100644
 --- a/examples/xApp/c/monitor/xapp_oran_moni.c
 +++ b/examples/xApp/c/monitor/xapp_oran_moni.c
 @@ -488,7 +488,7 @@ int main(int argc, char *argv[])
@@ -7,7 +7,7 @@ index 16126ac5..94f48792 100644
    }
  
 -  sleep(10);
-+  sleep(300);  // run 5 min for data collection
++  sleep(86400);  // run up to 24 h; stop with Ctrl+C
  
    for(int i = 0; i < n_kpm_handle; ++i) {
      rm_report_sm_xapp_api(kpm_handle[i].u.handle);
