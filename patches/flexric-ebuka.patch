@@ -1,3 +1,155 @@
+diff --git a/examples/xApp/c/control/xapp_oran_slice_ctrl.c b/examples/xApp/c/control/xapp_oran_slice_ctrl.c
+index 5c37fe65..e20984ac 100644
+--- a/examples/xApp/c/control/xapp_oran_slice_ctrl.c
++++ b/examples/xApp/c/control/xapp_oran_slice_ctrl.c
+@@ -28,6 +28,23 @@
+ #include <stdlib.h>
+ #include <stdio.h>
+ #include <time.h>
++#include <string.h>
++
++// Ebuka: copy raw bytes into a FlexRIC byte_array_t (3GPP fields are bytes, not text)
++static byte_array_t bytes_to_ba(const uint8_t* source_bytes, size_t byte_count)
++{
++  byte_array_t byte_array = {.len = byte_count, .buf = malloc(byte_count)};
++  assert(byte_array.buf != NULL && "Memory exhausted");
++  memcpy(byte_array.buf, source_bytes, byte_count);
++  return byte_array;
++}
++
++// Ebuka: max PRB ratio (%) from the MAX_PRB environment variable, default 50
++static int read_max_prb(void)
++{
++  const char* max_prb_text = getenv("MAX_PRB");
++  return max_prb_text != NULL ? atoi(max_prb_text) : 50;
++}
+ #include <unistd.h>
+ 
+ static
+@@ -102,8 +119,8 @@ void gen_rrm_policy_ratio_group(lst_ran_param_t* RRM_Policy_Ratio_Group,
+   PLMN_Identity->ran_param_val.flag_false = calloc(1, sizeof(ran_parameter_value_t));
+   assert(PLMN_Identity->ran_param_val.flag_false != NULL && "Memory exhausted");
+   PLMN_Identity->ran_param_val.flag_false->type = OCTET_STRING_RAN_PARAMETER_VALUE;
+-  char plmnid_str[] = "50501";
+-  byte_array_t plmn_id = cp_str_to_ba(plmnid_str); // TODO
++  const uint8_t plmn_bytes[3] = {0x00, 0xF1, 0x10}; // Ebuka: PLMN 001 01 (BCD)
++  byte_array_t plmn_id = bytes_to_ba(plmn_bytes, 3);
+   PLMN_Identity->ran_param_val.flag_false->octet_str_ran.len = plmn_id.len;
+   PLMN_Identity->ran_param_val.flag_false->octet_str_ran.buf = plmn_id.buf;
+   // S-NSSAI, STRUCTURE (RRM Policy Member -> S-NSSAI)
+@@ -122,7 +139,7 @@ void gen_rrm_policy_ratio_group(lst_ran_param_t* RRM_Policy_Ratio_Group,
+   assert(SST->ran_param_val.flag_false != NULL && "Memory exhausted");
+   SST->ran_param_val.flag_false->type = OCTET_STRING_RAN_PARAMETER_VALUE;
+   // char sst_str[] = "1";
+-  byte_array_t sst = cp_str_to_ba(sst_str); //TODO
++  (void)sst_str; const uint8_t sst_byte[1] = {0x01}; byte_array_t sst = bytes_to_ba(sst_byte, 1); // Ebuka: SST 1 as a byte
+   SST->ran_param_val.flag_false->octet_str_ran.len = sst.len;
+   SST->ran_param_val.flag_false->octet_str_ran.buf = sst.buf;
+   // SD, ELEMENT (S-NSSAI -> SD)
+@@ -133,9 +150,23 @@ void gen_rrm_policy_ratio_group(lst_ran_param_t* RRM_Policy_Ratio_Group,
+   assert(SD->ran_param_val.flag_false != NULL && "Memory exhausted");
+   SD->ran_param_val.flag_false->type = OCTET_STRING_RAN_PARAMETER_VALUE;
+   // char sd_str[] = "0";
+-  byte_array_t sd = cp_str_to_ba(sd_str); //TODO
++  (void)sd_str; const uint8_t sd_bytes[3] = {0xFF, 0xFF, 0xFF}; byte_array_t sd = bytes_to_ba(sd_bytes, 3); // Ebuka: FFFFFF = no SD
+   SD->ran_param_val.flag_false->octet_str_ran.len = sd.len;
+   SD->ran_param_val.flag_false->octet_str_ran.buf = sd.buf;
++  // Ebuka: OCUDU reads list entries by item ID, so wrap this entry's items
++  // in ONE structure item with ID 6
++  {
++    ran_param_struct_t* wrapped_items = calloc(1, sizeof(ran_param_struct_t));
++    assert(wrapped_items != NULL && "Memory exhausted");
++    *wrapped_items = RRM_Policy_Member->ran_param_struct;      // the items built above
++    RRM_Policy_Member->ran_param_struct.sz_ran_param_struct = 1;
++    RRM_Policy_Member->ran_param_struct.ran_param_struct = calloc(1, sizeof(seq_ran_param_t));
++    assert(RRM_Policy_Member->ran_param_struct.ran_param_struct != NULL && "Memory exhausted");
++    seq_ran_param_t* wrapper_item = &RRM_Policy_Member->ran_param_struct.ran_param_struct[0];
++    wrapper_item->ran_param_id = 6;
++    wrapper_item->ran_param_val.type = STRUCTURE_RAN_PARAMETER_VAL_TYPE;
++    wrapper_item->ran_param_val.strct = wrapped_items;
++  }
+   // Min PRB Policy Ratio, ELEMENT (RRM Policy Ratio Group -> Min PRB Policy Ratio)
+   seq_ran_param_t* Min_PRB_Policy_Ratio = &RRM_Policy_Ratio_Group->ran_param_struct.ran_param_struct[1];
+   Min_PRB_Policy_Ratio->ran_param_id = Min_PRB_Policy_Ratio_8_4_3_6;
+@@ -143,7 +174,7 @@ void gen_rrm_policy_ratio_group(lst_ran_param_t* RRM_Policy_Ratio_Group,
+   Min_PRB_Policy_Ratio->ran_param_val.flag_false = calloc(1, sizeof(ran_parameter_value_t));
+   assert(Min_PRB_Policy_Ratio->ran_param_val.flag_false != NULL && "Memory exhausted");
+   Min_PRB_Policy_Ratio->ran_param_val.flag_false->type = INTEGER_RAN_PARAMETER_VALUE;
+-  int min_prb = 5; //TODO
++  int min_prb = 0; // Ebuka
+   Min_PRB_Policy_Ratio->ran_param_val.flag_false->int_ran = min_prb;
+   // Max PRB Policy Ratio, ELEMENT (RRM Policy Ratio Group -> Max PRB Policy Ratio)
+   seq_ran_param_t* Max_PRB_Policy_Ratio = &RRM_Policy_Ratio_Group->ran_param_struct.ran_param_struct[2];
+@@ -152,7 +183,7 @@ void gen_rrm_policy_ratio_group(lst_ran_param_t* RRM_Policy_Ratio_Group,
+   Max_PRB_Policy_Ratio->ran_param_val.flag_false = calloc(1, sizeof(ran_parameter_value_t));
+   assert(Max_PRB_Policy_Ratio->ran_param_val.flag_false != NULL && "Memory exhausted");
+   Max_PRB_Policy_Ratio->ran_param_val.flag_false->type = INTEGER_RAN_PARAMETER_VALUE;
+-  int max_prb = 51; //TODO
++  int max_prb = read_max_prb(); // Ebuka: from MAX_PRB
+   Max_PRB_Policy_Ratio->ran_param_val.flag_false->int_ran = max_prb;
+   // Dedicated PRB Policy Ratio, ELEMENT (RRM Policy Ratio Group -> Dedicated PRB Policy Ratio)
+   seq_ran_param_t* Dedicated_PRB_Policy_Ratio = &RRM_Policy_Ratio_Group->ran_param_struct.ran_param_struct[3];
+@@ -163,6 +194,20 @@ void gen_rrm_policy_ratio_group(lst_ran_param_t* RRM_Policy_Ratio_Group,
+   Dedicated_PRB_Policy_Ratio->ran_param_val.flag_false->type = INTEGER_RAN_PARAMETER_VALUE;
+   // int dedicated_prb = 70; //TODO
+   Dedicated_PRB_Policy_Ratio->ran_param_val.flag_false->int_ran = dedicated_prb;
++  // Ebuka: OCUDU reads list entries by item ID, so wrap this entry's items
++  // in ONE structure item with ID 2
++  {
++    ran_param_struct_t* wrapped_items = calloc(1, sizeof(ran_param_struct_t));
++    assert(wrapped_items != NULL && "Memory exhausted");
++    *wrapped_items = RRM_Policy_Ratio_Group->ran_param_struct;      // the items built above
++    RRM_Policy_Ratio_Group->ran_param_struct.sz_ran_param_struct = 1;
++    RRM_Policy_Ratio_Group->ran_param_struct.ran_param_struct = calloc(1, sizeof(seq_ran_param_t));
++    assert(RRM_Policy_Ratio_Group->ran_param_struct.ran_param_struct != NULL && "Memory exhausted");
++    seq_ran_param_t* wrapper_item = &RRM_Policy_Ratio_Group->ran_param_struct.ran_param_struct[0];
++    wrapper_item->ran_param_id = 2;
++    wrapper_item->ran_param_val.type = STRUCTURE_RAN_PARAMETER_VAL_TYPE;
++    wrapper_item->ran_param_val.strct = wrapped_items;
++  }
+ 
+   return;
+ }
+@@ -170,7 +215,7 @@ void gen_rrm_policy_ratio_group(lst_ran_param_t* RRM_Policy_Ratio_Group,
+ static
+ void gen_rrm_policy_ratio_list(seq_ran_param_t* RRM_Policy_Ratio_List)
+ {
+-  int num_slice = 2;
++  int num_slice = 1; // Ebuka: only the phone's slice
+   // seq_ran_param_t* RRM_Policy_Ratio_List =  &dst.ran_param[0];
+   RRM_Policy_Ratio_List->ran_param_id = RRM_Policy_Ratio_List_8_4_3_6;
+   RRM_Policy_Ratio_List->ran_param_val.type = LIST_RAN_PARAMETER_VAL_TYPE;
+@@ -182,7 +227,7 @@ void gen_rrm_policy_ratio_list(seq_ran_param_t* RRM_Policy_Ratio_List)
+ 
+   const char* sst_str[] = {"1", "1"};
+   const char* sd_str[] = {"0", "5"};
+-  int dedicated_prb[] = {70, 30};
++  int dedicated_prb[] = {0}; // Ebuka: dedicated <= min <= max
+   for (int i = 0; i < num_slice; i++) {
+     gen_rrm_policy_ratio_group(&RRM_Policy_Ratio_List->ran_param_val.lst->lst_ran_param[i],
+                                sst_str[i],
+@@ -251,6 +296,12 @@ ue_id_e2sm_t gen_rc_ue_id(ue_id_e2sm_e type)
+     ue_id.gnb.guami.amf_region_id = 0;
+     ue_id.gnb.guami.amf_set_id = 0;
+     ue_id.gnb.guami.amf_ptr = 0;
++  } else if (type == GNB_DU_UE_ID_E2SM) {
++    // Ebuka: OCUDU's RC 2.6 executor only accepts a gNB-DU UE ID
++    const char* f1ap_id_text = getenv("UE_F1AP_ID");
++    ue_id.type = GNB_DU_UE_ID_E2SM;
++    ue_id.gnb_du.gnb_cu_ue_f1ap = f1ap_id_text != NULL ? (uint32_t)atoi(f1ap_id_text) : 0;
++    ue_id.gnb_du.ran_ue_id = NULL;   // optional field: not present
+   } else {
+     assert(0!=0 && "not supported UE ID type");
+   }
+@@ -281,7 +332,7 @@ int main(int argc, char *argv[])
+   // E2SM-RC Control Header Format 1
+   // E2SM-RC Control Message Format 1
+   rc_ctrl_req_data_t rc_ctrl = {0};
+-  ue_id_e2sm_t ue_id = gen_rc_ue_id(GNB_UE_ID_E2SM);
++  ue_id_e2sm_t ue_id = gen_rc_ue_id(GNB_DU_UE_ID_E2SM); // Ebuka: gNB-DU UE ID for OCUDU
+ 
+   rc_ctrl.hdr = gen_rc_ctrl_hdr(FORMAT_1_E2SM_RC_CTRL_HDR, ue_id, 2, Slice_level_PRB_quotal_7_6_3_1);
+   rc_ctrl.msg = gen_rc_ctrl_msg(FORMAT_1_E2SM_RC_CTRL_MSG);
 diff --git a/examples/xApp/c/monitor/xapp_oran_moni.c b/examples/xApp/c/monitor/xapp_oran_moni.c
 index 16126ac5..94c74600 100644
 --- a/examples/xApp/c/monitor/xapp_oran_moni.c

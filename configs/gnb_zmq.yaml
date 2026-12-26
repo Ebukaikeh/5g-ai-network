@@ -53,6 +53,8 @@ cell_cfg:
 log:
   filename: /tmp/gnb.log            # Path of the log file.
   all_level: info                   # Logging level applied to all layers.
+  e2ap_level: debug
+  lib_level: info
   hex_max_size: 0
 
 pcap:
