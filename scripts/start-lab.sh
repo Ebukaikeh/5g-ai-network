@@ -1,4 +1,5 @@
 #!/bin/bash
+(cd ~/5g-ai-network/monitoring && docker compose up -d)
 # Starts the whole 5G lab in one tmux session called "5g".
 # Windows: core, ric, gnb, phone, cmd
 # gNB, phone and cmd will ask for your sudo password: answer gnb first, then phone.
