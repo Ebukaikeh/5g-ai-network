@@ -132,3 +132,22 @@ All my FlexRIC changes are in `patches/flexric-ebuka.patch`; the scripts that ma
 - [ ] Phase 3: energy-aware traffic and resource control with a learning agent (main AI goal)
 - [ ] Phase 3b: self-healing xApp (fault detection and recovery)
 - [ ] Phase 4: package, test and demo
+
+## Credits
+
+This project is built on open-source software written by others:
+
+- [OCUDU](https://gitlab.com/ocudu): 5G base station (gNB)
+- [Open5GS](https://github.com/open5gs/open5gs): 5G core
+- [srsRAN 4G](https://github.com/srsran/srsRAN_4G): srsUE, the simulated phone
+- [FlexRIC](https://gitlab.eurecom.fr/mosaic5g/flexric): near-RT RIC and the example xApps I adapted
+- InfluxDB and Grafana: data storage and dashboard
+
+My own work is the integration, the closed-loop controller, the monitoring scripts, the dashboard and the FlexRIC fixes.
+
+## License
+
+My own code is under the [MIT License](LICENSE), with these exceptions:
+
+- FlexRIC code in `patches/`, and `configs/xapp_kpm_mon.conf`, stay under [FlexRIC's license](licenses/FlexRIC-LICENSE).
+- Files in `configs/` with a Software Radio Systems or OCUDU copyright header stay under [OCUDU's license](licenses/OCUDU-LICENSE). I changed some of them for this lab.
